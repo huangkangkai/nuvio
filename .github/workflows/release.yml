@@ -1,0 +1,78 @@
+name: Release APK
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish Nuvio APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: webapp/package-lock.json
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.8
+
+      - name: Verify Webapp
+        working-directory: webapp
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+
+      - name: Decode Release Keystore (if configured)
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.NUVIO_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/nuvio-release.keystore"
+            echo "store_file=$RUNNER_TEMP/nuvio-release.keystore" >> "$GITHUB_OUTPUT"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build Release APK
+        env:
+          NUVIO_STORE_FILE: ${{ steps.signing.outputs.store_file }}
+          NUVIO_STORE_PASSWORD: ${{ secrets.NUVIO_STORE_PASSWORD }}
+          NUVIO_KEY_ALIAS: ${{ secrets.NUVIO_KEY_ALIAS }}
+          NUVIO_KEY_PASSWORD: ${{ secrets.NUVIO_KEY_PASSWORD }}
+        run: bash build-apk.sh
+
+      - name: Package Release Assets
+        id: pkg
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          mkdir -p release-assets
+          cp android/app/build/outputs/apk/release/app-release.apk "release-assets/Nuvio-${TAG}.apk"
+          (cd release-assets && sha256sum "Nuvio-${TAG}.apk" > SHA256SUMS.txt)
+          cat release-assets/SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          generate_release_notes: true
+          files: |
+            release-assets/Nuvio-*.apk
+            release-assets/SHA256SUMS.txt

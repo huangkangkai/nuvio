@@ -1,0 +1,26 @@
+# Dependencies & Node build outputs
+node_modules/
+webapp/dist/
+webapp/.qw-pages/
+npm-debug.log*
+*.tsbuildinfo
+
+# Android / Gradle build outputs & local config
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/
+android/local.properties
+android/signing.properties
+android/keystore/
+*.keystore
+*.jks
+*.apk
+*.aab
+
+# IDE & OS files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

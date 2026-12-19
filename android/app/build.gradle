@@ -1,0 +1,68 @@
+plugins {
+    id 'com.android.application'
+}
+
+def signingProps = new Properties()
+def signingPropsFile = rootProject.file("signing.properties")
+if (signingPropsFile.exists()) {
+    signingPropsFile.withInputStream { signingProps.load(it) }
+}
+
+def ksPath = System.getenv("NUVIO_STORE_FILE")
+        ?: System.getenv("WEBDAV_STORE_FILE")
+        ?: signingProps.getProperty("storeFile", "")
+def ksPassword = System.getenv("NUVIO_STORE_PASSWORD")
+        ?: System.getenv("WEBDAV_STORE_PASSWORD")
+        ?: signingProps.getProperty("storePassword", "")
+def ksAlias = System.getenv("NUVIO_KEY_ALIAS")
+        ?: System.getenv("WEBDAV_KEY_ALIAS")
+        ?: signingProps.getProperty("keyAlias", "")
+def ksKeyPassword = System.getenv("NUVIO_KEY_PASSWORD")
+        ?: System.getenv("WEBDAV_KEY_PASSWORD")
+        ?: signingProps.getProperty("keyPassword", "")
+
+def ksFile = ksPath ? file(ksPath) : null
+def hasReleaseSigning = ksFile != null && ksFile.exists() && ksPassword && ksAlias && ksKeyPassword
+
+android {
+    namespace 'cn.qwenwork.webdav'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "cn.qwenwork.webdav"
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile ksFile
+                storePassword ksPassword
+                keyAlias ksAlias
+                keyPassword ksKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Falls back to debug keystore when no release signing config is provided,
+            // so open-source contributors and CI PR checks can build out of the box.
+            signingConfig hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.10.0'
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+}

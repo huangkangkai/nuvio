@@ -1,0 +1,7 @@
+# Copy this file to android/signing.properties (git-ignored) for local release signing,
+# or pass NUVIO_STORE_FILE / NUVIO_STORE_PASSWORD / NUVIO_KEY_ALIAS / NUVIO_KEY_PASSWORD
+# as environment variables.
+storeFile=/absolute/path/to/your-release.keystore
+storePassword=your-store-password
+keyAlias=your-key-alias
+keyPassword=your-key-password
